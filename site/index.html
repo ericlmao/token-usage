@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Token Usage</title>
+  <meta name="description" content="AI token usage across Anthropic and OpenAI accounts, refreshed every few minutes.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='8' width='3' height='7' rx='1' fill='%23338ced'/%3E%3Crect x='6.5' y='4' width='3' height='11' rx='1' fill='%23338ced'/%3E%3Crect x='12' y='1' width='3' height='14' rx='1' fill='%23338ced'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+  </script>
+</head>
+<body>
+  <main class="page">
+    <header class="toolbar">
+      <div class="title">
+        <h1>Token Usage</h1>
+        <p class="muted" id="updated">Loading…</p>
+      </div>
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="Date range" id="range">
+          <button type="button" data-days="7">7d</button>
+          <button type="button" data-days="30">30d</button>
+          <button type="button" data-days="90">90d</button>
+          <button type="button" data-days="365">1y</button>
+        </div>
+        <label class="select">
+          <span class="sr-only">Account</span>
+          <select id="account"></select>
+        </label>
+        <button type="button" class="icon-btn" id="refresh" title="Refresh now" aria-label="Refresh now">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="theme" title="Toggle theme" aria-label="Toggle theme">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner" hidden></div>
+
+    <section class="card" id="setup" hidden>
+      <h2>No accounts configured yet</h2>
+      <p>Add an admin key as a repository secret named <code>ANTHROPIC_ADMIN_KEY</code> or <code>OPENAI_ADMIN_KEY</code>.
+        For more accounts, add a suffix: <code>ANTHROPIC_ADMIN_KEY_WORK</code>, <code>ANTHROPIC_ADMIN_KEY_PERSONAL</code>.
+        The next scheduled run (every ~5 minutes) picks them up.</p>
+    </section>
+
+    <section class="card overview" id="overview">
+      <div class="stats" id="stats"></div>
+      <div class="chart-head">
+        <div class="segmented small" role="group" aria-label="Break down by" id="breakdown">
+          <button type="button" data-by="type">Token type</button>
+          <button type="button" data-by="model">Model</button>
+          <button type="button" data-by="account">Account</button>
+        </div>
+        <ul class="legend" id="legend"></ul>
+      </div>
+      <div class="chart" id="bars"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Daily activity</h2>
+        <span class="muted" id="heatmap-total"></span>
+      </div>
+      <div class="heatmap-scroll" id="heatmap"></div>
+      <div class="scale" aria-hidden="true"><span>Less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>More</span></div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-head"><h2>Models</h2><span class="muted" id="models-range"></span></div>
+        <div class="table-scroll"><table class="data" id="models"></table></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Accounts</h2></div>
+        <ul class="accounts" id="accounts"></ul>
+      </section>
+    </div>
+
+    <section class="card">
+      <details>
+        <summary>Daily data table</summary>
+        <div class="table-scroll"><table class="data" id="daily"></table></div>
+      </details>
+    </section>
+
+    <footer class="muted footer">
+      <p>Refreshed every ~5 minutes by GitHub Actions. Anthropic usage reports lag by about 30 minutes and show each hour once it ends; cost data is daily and stops at the last UTC midnight. Dates are UTC.</p>
+      <p>JSON API: <a href="api/usage.json">api/usage.json</a></p>
+    </footer>
+  </main>
+
+  <div class="tooltip" id="tooltip" role="status" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

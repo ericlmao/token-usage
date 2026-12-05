@@ -1,0 +1,64 @@
+name: Update usage and deploy
+
+on:
+  schedule:
+    # GitHub's shortest schedule. Runs can start a few minutes late when Actions is busy.
+    - cron: '*/5 * * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Re-fetch the full history instead of only recent days
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Test
+        run: node --test
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Fetch usage
+        env:
+          # Every repository secret, so new *_ADMIN_KEY_<NAME> secrets work without editing this file.
+          # Only *_ADMIN_KEY* names are read; keys never leave this step.
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          ACCOUNT_LABELS: ${{ vars.ACCOUNT_LABELS }}
+          HISTORY_DAYS: ${{ vars.HISTORY_DAYS }}
+          PREVIOUS_SNAPSHOT_URL: ${{ steps.pages.outputs.base_url }}/api/usage.json
+        run: node scripts/fetch.js ${{ inputs.full && '--full' || '' }}
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
