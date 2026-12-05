@@ -5,10 +5,10 @@ import { discoverAccounts } from '../src/config.js';
 import { fetchAnthropic, normalizeCost as anthropicCost } from '../src/providers/anthropic.js';
 import { normalizeUsage as openaiUsage } from '../src/providers/openai.js';
 
-test('discoverAccounts finds default and suffixed keys from env and SECRETS_JSON', () => {
+test('discoverAccounts finds default and suffixed keys from env and ADMIN_KEYS', () => {
   const accounts = discoverAccounts({
     ANTHROPIC_ADMIN_KEY: 'sk-ant-admin-a',
-    SECRETS_JSON: JSON.stringify({ ANTHROPIC_ADMIN_KEY_SIDE_PROJECT: 'sk-ant-admin-b', OPENAI_ADMIN_KEY: 'sk-admin-c', github_token: 'x' }),
+    ADMIN_KEYS: 'anthropic_admin_key_side_project=sk-ant-admin-b\n OPENAI_ADMIN_KEY = sk-admin-c ,NOT_A_KEY=x',
     ACCOUNT_LABELS: 'openai-default=My OpenAI',
     OPENAI_ADMIN_KEY_EMPTY: '',
   });

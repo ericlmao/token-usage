@@ -4,8 +4,9 @@
 //   ANTHROPIC_ADMIN_KEY_WORK       -> account "anthropic-work"
 //   OPENAI_ADMIN_KEY_PERSONAL      -> account "openai-personal"
 //
-// In GitHub Actions every repository secret is passed in at once as SECRETS_JSON
-// (`${{ toJSON(secrets) }}`), so adding an account only means adding a secret.
+// Extra accounts can also be packed into one ADMIN_KEYS variable, one NAME=key per line
+// (or comma separated). That is how the GitHub workflow passes them, so adding an account
+// never requires editing the workflow file.
 
 const KEY_PATTERN = /^(ANTHROPIC|OPENAI)_ADMIN_KEY(?:_([A-Z0-9_]+))?$/;
 
@@ -22,17 +23,13 @@ function titleCase(slug) {
     .join(' ');
 }
 
-/** Merge process env with the optional SECRETS_JSON blob. Real env vars win. */
+/** Real env vars plus the NAME=key entries packed into ADMIN_KEYS. Real env vars win. */
 export function readEnv(env = process.env) {
-  let secrets = {};
-  if (env.SECRETS_JSON) {
-    try {
-      secrets = JSON.parse(env.SECRETS_JSON) ?? {};
-    } catch {
-      console.warn('SECRETS_JSON is not valid JSON; ignoring it.');
-    }
+  const merged = {};
+  for (const entry of (env.ADMIN_KEYS ?? '').split(/[\n,]+/)) {
+    const index = entry.indexOf('=');
+    if (index > 0) merged[entry.slice(0, index).trim().toUpperCase()] = entry.slice(index + 1).trim();
   }
-  const merged = { ...secrets };
   for (const [name, value] of Object.entries(env)) {
     if (value !== undefined && value !== '') merged[name] = value;
   }

@@ -41,9 +41,10 @@ jobs:
 
       - name: Fetch usage
         env:
-          # Every repository secret, so new *_ADMIN_KEY_<NAME> secrets work without editing this file.
-          # Only *_ADMIN_KEY* names are read; keys never leave this step.
-          SECRETS_JSON: ${{ toJSON(secrets) }}
+          ANTHROPIC_ADMIN_KEY: ${{ secrets.ANTHROPIC_ADMIN_KEY }}
+          OPENAI_ADMIN_KEY: ${{ secrets.OPENAI_ADMIN_KEY }}
+          # Extra accounts: one NAME=key per line, e.g. ANTHROPIC_ADMIN_KEY_WORK=sk-ant-admin01-...
+          ADMIN_KEYS: ${{ secrets.ADMIN_KEYS }}
           ACCOUNT_LABELS: ${{ vars.ACCOUNT_LABELS }}
           HISTORY_DAYS: ${{ vars.HISTORY_DAYS }}
           PREVIOUS_SNAPSHOT_URL: ${{ steps.pages.outputs.base_url }}/api/usage.json
