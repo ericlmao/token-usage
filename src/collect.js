@@ -9,6 +9,7 @@ import { discoverAccounts } from './config.js';
 import { fetchAnthropic } from './providers/anthropic.js';
 import { fetchOpenAI } from './providers/openai.js';
 import { addDays, dayString, startOfUTCDay } from './util.js';
+import { resolveCredential } from './wif.js';
 
 export const SNAPSHOT_VERSION = 1;
 export const DEFAULT_HISTORY_START = '2023-01-01';
@@ -63,7 +64,8 @@ export async function collect({
       const base = { id: account.id, provider: account.provider, label: account.label };
 
       try {
-        const fetched = await fetchers[account.provider]({ key: account.key, since, now, fetchImpl });
+        const credential = await resolveCredential(account, { env, fetchImpl });
+        const fetched = await fetchers[account.provider]({ key: account.key, credential, since, now, fetchImpl });
         return {
           ...base,
           status: 'ok',

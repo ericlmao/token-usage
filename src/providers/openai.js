@@ -66,8 +66,8 @@ export function normalizeCost(buckets) {
   return [...byDay].map(([date, usd]) => ({ date, usd: Math.round(usd * 10000) / 10000 }));
 }
 
-export async function fetchOpenAI({ key, since, now = new Date(), fetchImpl = fetch }) {
-  const ctx = { key, fetchImpl };
+export async function fetchOpenAI({ key, credential = { apiKey: key }, since, now = new Date(), fetchImpl = fetch }) {
+  const ctx = { key: credential.apiKey, fetchImpl };
   const range = {
     start_time: String(Math.floor(since.getTime() / 1000)),
     end_time: String(Math.floor(now.getTime() / 1000)),

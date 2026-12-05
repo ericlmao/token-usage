@@ -16,9 +16,12 @@ Pages hosts the result. Nothing to install, no server to run.
 
 1. Click **Use this template → Create a new repository** (public, so Pages and Actions minutes are free).
 2. In the new repo: **Settings → Pages → Source: GitHub Actions**.
-3. **Settings → Secrets and variables → Actions → New repository secret:**
-   - `ANTHROPIC_ADMIN_KEY`: an admin key from **https://platform.claude.com/keys/admin-keys**
-   - and/or `OPENAI_ADMIN_KEY`: an admin key from **https://platform.openai.com/settings/organization/admin-keys**
+3. Connect an account, either:
+   - **Anthropic, keyless (recommended):** set up [workload identity](#anthropic-keyless-with-workload-identity)
+     and add the `ANTHROPIC_WIF` repository variable; or
+   - **an admin key** as a repository secret (**Settings → Secrets and variables → Actions**):
+     `ANTHROPIC_ADMIN_KEY` from **https://platform.claude.com/keys/admin-keys** and/or
+     `OPENAI_ADMIN_KEY` from **https://platform.openai.com/settings/organization/admin-keys**.
 4. **Actions → Update usage and deploy → Run workflow.** Your dashboard is at
    `https://<you>.github.io/<repo>/` a minute later.
 
@@ -30,6 +33,37 @@ gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow
 gh secret set ANTHROPIC_ADMIN_KEY        # paste the key when prompted
 gh workflow run update.yml
 ```
+
+## Anthropic: keyless, with workload identity
+
+GitHub Actions can sign in to Anthropic with its own short-lived identity token, so no key is stored
+anywhere. This is what Anthropic recommends for usage collectors.
+
+1. Claude Console → **Keys → Workload identity → Connect workload → GitHub Actions**
+   ([platform.claude.com/keys/workload-identity](https://platform.claude.com/keys/workload-identity)).
+2. Fill in the wizard:
+
+   | Field | Value |
+   | --- | --- |
+   | Issuer | `https://token.actions.githubusercontent.com` (prefilled) |
+   | Subject | `repo:<owner>/<repo>:ref:refs/heads/main` |
+   | Audience | `https://api.anthropic.com` |
+   | Claim `repository_owner` | `<owner>` |
+   | Workspace | Default workspace |
+   | **OAuth scope** | **`org:admin`**. The default `workspace:developer` can't read usage reports (HTTP 403) |
+   | Service account | a new one with the **admin** organization role (`org:admin` requires it) |
+   | Token lifetime | `600` seconds |
+
+3. Note the rule ID (`fdrl_…`) and your organization ID (a UUID, on
+   [platform.claude.com/settings/organization](https://platform.claude.com/settings/organization)).
+4. In the repo: **Settings → Secrets and variables → Actions → Variables → New repository variable**
+   named `ANTHROPIC_WIF`, value `fdrl_…,<organization id>`. For several organizations, use one line each:
+   `NAME=fdrl_…,<organization id>`. These are IDs, not secrets.
+5. Run the workflow. If sign-in fails, the reason is on the Console's Workload identity →
+   **Authentication history** tab (a wrong subject shows as `match_subject_prefix`).
+
+`org:admin` is full admin access to the organization, so keep the rule pinned to this repository's
+`main` branch as above: pull requests and other branches can't match it.
 
 ## Which key do I need?
 
@@ -43,8 +77,8 @@ organization key (`sk-ant-usr-…`).
 
 Things to know:
 
-- An individual Claude Console account ("Individual Org") has no Admin keys page. Set up an
-  organization first at [platform.claude.com/settings/organization](https://platform.claude.com/settings/organization).
+- An individual Claude Console account ("Individual Org") has no Admin keys page. Use workload
+  identity above, or set up an organization at [platform.claude.com/settings/organization](https://platform.claude.com/settings/organization).
 - These reports cover **API usage billed to the organization**. Usage through a Claude Pro/Max
   subscription (claude.ai, Claude Code signed in with a subscription) or ChatGPT plans isn't in them.
 - Errors show on the dashboard's Accounts card and as warnings on the workflow run:
@@ -70,6 +104,7 @@ Optional repository **variables** (same settings page, Variables tab):
 | --- | --- | --- |
 | `ACCOUNT_LABELS` | — | Display names, e.g. `anthropic-default=Personal,anthropic-work=Acme` |
 | `HISTORY_START` | `2023-01-01` | First day to backfill for a new account |
+| `ANTHROPIC_WIF` | — | Keyless Anthropic accounts, one `NAME=fdrl_…,<org id>[,wrkspc_…]` per line |
 
 ## How it works
 
@@ -77,14 +112,15 @@ Optional repository **variables** (same settings page, Variables tab):
 GitHub Actions (cron */5)                         GitHub Pages
 ┌───────────────────────────────┐                ┌──────────────────────────┐
 │ scripts/fetch.js              │   deploy       │ index.html  (dashboard)  │
-│  - reads the admin key secrets│ ─────────────▶ │ api/usage.json (the API) │
+│  - signs in (OIDC or keys)    │ ─────────────▶ │ api/usage.json (the API) │
 │  - pulls last 3 days + today  │                └──────────────────────────┘
 │  - merges with the previously │                         ▲
 │    published api/usage.json   │ ◀───────────────────────┘ previous snapshot
 └───────────────────────────────┘
 ```
 
-Keys exist only as encrypted secrets inside the workflow run. The published JSON holds token counts,
+With workload identity there is no stored key at all; otherwise keys exist only as encrypted secrets
+inside the workflow run. The published JSON holds token counts,
 model names, costs and account labels, never keys.
 
 Each run re-fetches only the last three days (plus today's hourly buckets) and keeps older days from the

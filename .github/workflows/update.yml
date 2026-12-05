@@ -47,6 +47,9 @@ jobs:
           OPENAI_ADMIN_KEY: ${{ secrets.OPENAI_ADMIN_KEY }}
           # Extra accounts: one NAME=key per line, e.g. ANTHROPIC_ADMIN_KEY_WORK=sk-ant-admin01-...
           ADMIN_KEYS: ${{ secrets.ADMIN_KEYS }}
+          # Keyless Anthropic accounts (workload identity), one NAME=fdrl_...,<org id> per line.
+          # IDs, not secrets, so this is a repository variable.
+          ANTHROPIC_WIF: ${{ vars.ANTHROPIC_WIF }}
           ACCOUNT_LABELS: ${{ vars.ACCOUNT_LABELS }}
           HISTORY_START: ${{ vars.HISTORY_START }}
           PREVIOUS_SNAPSHOT_URL: ${{ steps.pages.outputs.base_url }}/api/usage.json

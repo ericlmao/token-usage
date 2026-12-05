@@ -9,15 +9,15 @@ import { getJson, startOfUTCDay } from '../util.js';
 const BASE = 'https://api.anthropic.com/v1/organizations';
 const MAX_PAGES = 60;
 
-function headers(key) {
+function headers({ apiKey, bearer }) {
   return {
-    'x-api-key': key,
+    ...(bearer ? { authorization: `Bearer ${bearer}` } : { 'x-api-key': apiKey }),
     'anthropic-version': '2026-10-21',
     'user-agent': 'token-usage-dashboard/1.0',
   };
 }
 
-async function paginate(path, params, { key, fetchImpl }) {
+async function paginate(path, params, { credential, fetchImpl }) {
   const buckets = [];
   let page;
   for (let i = 0; i < MAX_PAGES; i++) {
@@ -25,7 +25,7 @@ async function paginate(path, params, { key, fetchImpl }) {
     for (const [name, value] of params) query.append(name, value);
     if (page) query.set('page', page);
 
-    const body = await getJson(`${BASE}${path}?${query}`, { headers: headers(key), fetchImpl });
+    const body = await getJson(`${BASE}${path}?${query}`, { headers: headers(credential), fetchImpl });
     buckets.push(...(body.data ?? []));
     if (!body.has_more || !body.next_page) break;
     page = body.next_page;
@@ -77,9 +77,9 @@ export function normalizeCost(buckets) {
  * Fetch usage from `since` (UTC midnight) through now.
  * @returns {Promise<{usage: object[], cost: object[], warnings: string[]}>}
  */
-export async function fetchAnthropic({ key, since, now = new Date(), fetchImpl = fetch }) {
+export async function fetchAnthropic({ key, credential = { apiKey: key }, since, now = new Date(), fetchImpl = fetch }) {
   const today = startOfUTCDay(now);
-  const ctx = { key, fetchImpl };
+  const ctx = { credential, fetchImpl };
   const buckets = [];
   const warnings = [];
 
