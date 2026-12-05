@@ -24,7 +24,7 @@ const today = startOfUTCDay(now);
 const snapshot = {
   version: 1,
   generated_at: now.toISOString(),
-  history_days: 365,
+  history_start: dayString(addDays(today, -364)),
   refresh_minutes: 5,
   accounts: accounts.map((acct, index) => {
     const usage = [];

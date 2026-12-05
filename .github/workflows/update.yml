@@ -46,7 +46,7 @@ jobs:
           # Extra accounts: one NAME=key per line, e.g. ANTHROPIC_ADMIN_KEY_WORK=sk-ant-admin01-...
           ADMIN_KEYS: ${{ secrets.ADMIN_KEYS }}
           ACCOUNT_LABELS: ${{ vars.ACCOUNT_LABELS }}
-          HISTORY_DAYS: ${{ vars.HISTORY_DAYS }}
+          HISTORY_START: ${{ vars.HISTORY_START }}
           PREVIOUS_SNAPSHOT_URL: ${{ steps.pages.outputs.base_url }}/api/usage.json
         run: node scripts/fetch.js ${{ inputs.full && '--full' || '' }}
 

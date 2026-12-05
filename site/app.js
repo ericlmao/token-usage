@@ -12,6 +12,7 @@ const TYPES = [
   { key: 'output', label: 'Output', color: 'var(--s4)' },
 ];
 const TOKEN_KEYS = TYPES.map((t) => t.key);
+const PROVIDERS = { anthropic: 'Anthropic', openai: 'OpenAI', 'claude-code': 'Claude Code' };
 
 const state = {
   data: null,
@@ -23,10 +24,17 @@ const state = {
 
 try {
   const saved = JSON.parse(localStorage.getItem('prefs') ?? '{}');
-  if ([7, 30, 90, 365].includes(saved.days)) state.days = saved.days;
+  if ([7, 30, 90, 365, 'all'].includes(saved.days)) state.days = saved.days;
   if (['type', 'model', 'account'].includes(saved.by)) state.by = saved.by;
   if (typeof saved.account === 'string') state.account = saved.account;
 } catch {}
+
+// A URL hash (#range=all&by=model&account=anthropic-work) overrides saved prefs, so views can be shared.
+const RANGES = { 7: 7, 30: 30, 90: 90, 365: 365, '1y': 365, all: 'all' };
+const hash = new URLSearchParams(location.hash.slice(1));
+if (hash.get('range') in RANGES) state.days = RANGES[hash.get('range')];
+if (['type', 'model', 'account'].includes(hash.get('by'))) state.by = hash.get('by');
+if (hash.get('account')) state.account = hash.get('account');
 
 const $ = (id) => document.getElementById(id);
 
@@ -73,8 +81,18 @@ function today() {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
+function firstUsageDate() {
+  let first = null;
+  for (const a of selectedAccounts()) for (const r of a.usage) if (sum(r) > 0 && (!first || r.date < first)) first = r.date;
+  return first;
+}
+
 function rangeDates(days) {
   const end = today();
+  if (days === 'all') {
+    const first = firstUsageDate();
+    days = first ? Math.max(7, Math.round((end - parseDay(first)) / DAY_MS) + 1) : 30;
+  }
   return Array.from({ length: days }, (_, i) => dayStr(new Date(end.getTime() - (days - 1 - i) * DAY_MS)));
 }
 
@@ -175,11 +193,46 @@ function renderStats(dates) {
     { label: 'Cache hit rate', value: inputSide ? pct(totals.cache_read / inputSide) : '–', sub: `${fmt(totals.cache_read)} read from cache` },
     { label: 'Cost', value: costRows.length ? usd.format(cost) : '–', sub: costRows.length ? 'through last UTC midnight' : 'no cost data' },
     requests
-      ? { label: 'Requests', value: fmt(requests), sub: 'OpenAI accounts only' }
+      ? { label: 'Model calls', value: fmt(requests), sub: 'OpenAI and Claude Code only' }
       : { label: 'Active days', value: `${activeDays}`, sub: `of ${dates.length}` },
   ];
 
   $('stats').replaceChildren(
+    ...tiles.map((t) =>
+      el('div', { class: 'stat' }, [el('div', { class: 'label', text: t.label }), el('div', { class: 'value', text: t.value }), el('div', { class: 'sub', text: t.sub })]),
+    ),
+  );
+}
+
+// ---------- lifetime ----------
+
+function renderLifetime() {
+  const rs = rows();
+  const totals = Object.fromEntries(TOKEN_KEYS.map((k) => [k, rs.reduce((t, r) => t + (r[k] ?? 0), 0)]));
+  const total = sum(totals);
+  const days = [...new Set(rs.filter((r) => sum(r) > 0).map((r) => r.date))].sort();
+  let longest = 0;
+  let run = 0;
+  days.forEach((d, i) => {
+    run = i > 0 && parseDay(d) - parseDay(days[i - 1]) === DAY_MS ? run + 1 : 1;
+    longest = Math.max(longest, run);
+  });
+  const byModel = new Map();
+  for (const r of rs) byModel.set(r.model, (byModel.get(r.model) ?? 0) + sum(r));
+  const [topModel, topTokens] = [...byModel].sort((a, b) => b[1] - a[1])[0] ?? [];
+  const costRows = selectedAccounts().flatMap((a) => a.cost ?? []);
+  const cost = costRows.reduce((t, c) => t + c.usd, 0);
+  const calls = rs.reduce((t, r) => t + (r.requests ?? 0), 0);
+
+  $('lifetime-since').textContent = days.length ? `since ${prettyDay(days[0], { month: 'short', day: 'numeric', year: 'numeric' })}` : '';
+  const tiles = [
+    { label: 'Total tokens', value: fmt(total), sub: `${fmt(totals.cache_read)} cache reads` },
+    { label: 'Output tokens', value: fmt(totals.output), sub: calls ? `${fmt(calls)} model calls` : `${fmt(totals.input)} uncached input` },
+    { label: 'Active days', value: `${days.length}`, sub: `longest streak ${longest} day${longest === 1 ? '' : 's'}` },
+    { label: 'Top model', value: topModel ?? '–', sub: topModel ? `${pct(topTokens / total)} of tokens` : '' },
+    { label: 'Cost', value: costRows.length ? usd.format(cost) : '–', sub: costRows.length ? 'API accounts, through last UTC midnight' : 'no cost data' },
+  ];
+  $('lifetime-stats').replaceChildren(
     ...tiles.map((t) =>
       el('div', { class: 'stat' }, [el('div', { class: 'label', text: t.label }), el('div', { class: 'value', text: t.value }), el('div', { class: 'sub', text: t.sub })]),
     ),
@@ -200,15 +253,35 @@ function roundedTop(x, y, w, h, r) {
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
+/** Group days into day, week (Monday start) or month buckets depending on the range length. */
+function bucketize(dates, dayStacks, series) {
+  const unit = dates.length <= 120 ? 'day' : dates.length <= 400 ? 'week' : 'month';
+  const buckets = new Map();
+  for (const d of dates) {
+    const date = parseDay(d);
+    const key = unit === 'day' ? d : unit === 'week' ? dayStr(new Date(date - ((date.getUTCDay() + 6) % 7) * DAY_MS)) : d.slice(0, 7);
+    const bucket = buckets.get(key) ?? { key, unit, stack: Object.fromEntries(series.map((s) => [s.key, 0])) };
+    for (const s of series) bucket.stack[s.key] += dayStacks.get(d)[s.key];
+    buckets.set(key, bucket);
+  }
+  return [...buckets.values()];
+}
+
+function bucketLabel(bucket, long = false) {
+  if (bucket.unit === 'month') return parseDay(`${bucket.key}-01`).toLocaleDateString('en', { month: long ? 'long' : 'short', year: long ? 'numeric' : '2-digit', timeZone: 'UTC' });
+  const day = prettyDay(bucket.key, long ? { weekday: bucket.unit === 'day' ? 'short' : undefined, month: 'short', day: 'numeric', year: 'numeric' } : undefined);
+  return bucket.unit === 'week' && long ? `Week of ${day}` : day;
+}
+
 function renderBars(dates) {
   const container = $('bars');
   const series = seriesFor(state.by);
-  const stacks = stackByDay(dates, series, state.by);
-  const visible = series.filter((s) => dates.some((d) => stacks.get(d)[s.key] > 0));
+  const buckets = bucketize(dates, stackByDay(dates, series, state.by), series);
+  const visible = series.filter((s) => buckets.some((b) => b.stack[s.key] > 0));
 
   $('legend').replaceChildren(...visible.map((s) => el('li', {}, [el('i', { style: { background: s.color } }), s.label])));
 
-  const max = Math.max(0, ...dates.map((d) => Object.values(stacks.get(d)).reduce((a, b) => a + b, 0)));
+  const max = Math.max(0, ...buckets.map((b) => Object.values(b.stack).reduce((a, c) => a + c, 0)));
   if (max === 0) {
     container.replaceChildren(el('div', { class: 'empty', text: 'No usage in this range' }));
     return;
@@ -221,11 +294,12 @@ function renderBars(dates) {
   const plotH = height - m.top - m.bottom;
   const top = niceMax(max);
   const y = (v) => m.top + plotH - (v / top) * plotH;
-  const slot = plotW / dates.length;
+  const slot = plotW / buckets.length;
   const barW = Math.max(2, Math.min(28, slot * 0.68));
   const gap = 2;
 
-  const svg = el('svg:svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `Daily tokens by ${state.by}, last ${dates.length} days` });
+  const unitName = { day: 'Daily', week: 'Weekly', month: 'Monthly' }[buckets[0].unit];
+  const svg = el('svg:svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `${unitName} tokens by ${state.by}, last ${dates.length} days` });
   const axis = el('svg:g', { class: 'axis' });
   for (let i = 0; i <= 4; i++) {
     const v = (top / 4) * i;
@@ -233,17 +307,17 @@ function renderBars(dates) {
     axis.append(el('svg:line', { class: i === 0 ? 'baseline' : 'gridline', x1: m.left, x2: width - m.right, y1: yy, y2: yy }));
     axis.append(el('svg:text', { x: m.left - 8, y: yy + 3.5, 'text-anchor': 'end', text: compact.format(v) }));
   }
-  const labelEvery = Math.ceil(dates.length / Math.max(2, Math.floor(plotW / 64)));
-  dates.forEach((d, i) => {
-    if ((dates.length - 1 - i) % labelEvery !== 0) return;
-    axis.append(el('svg:text', { x: m.left + slot * i + slot / 2, y: height - 5, 'text-anchor': 'middle', text: prettyDay(d) }));
+  const labelEvery = Math.ceil(buckets.length / Math.max(2, Math.floor(plotW / 64)));
+  buckets.forEach((b, i) => {
+    if ((buckets.length - 1 - i) % labelEvery !== 0) return;
+    axis.append(el('svg:text', { x: m.left + slot * i + slot / 2, y: height - 5, 'text-anchor': 'middle', text: bucketLabel(b) }));
   });
   svg.append(axis);
 
   const bars = el('svg:g');
   const hits = el('svg:g');
-  dates.forEach((d, i) => {
-    const stack = stacks.get(d);
+  buckets.forEach((bucket, i) => {
+    const stack = bucket.stack;
     const x = m.left + slot * i + (slot - barW) / 2;
     const segments = series.filter((s) => stack[s.key] > 0);
     let acc = 0;
@@ -270,12 +344,12 @@ function renderBars(dates) {
       width: slot,
       height: plotH,
       tabindex: total > 0 ? 0 : undefined,
-      'aria-label': `${prettyDay(d)}: ${fmt(total)} tokens`,
+      'aria-label': `${bucketLabel(bucket, true)}: ${fmt(total)} tokens`,
     });
     const show = (e) =>
       showTooltip(
         e,
-        prettyDay(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
+        bucketLabel(bucket, true),
         [...segments].reverse().map((s) => ({ color: s.color, label: s.label, value: fmt(stack[s.key]) })),
         { label: 'Total', value: fmt(total) },
       );
@@ -373,7 +447,7 @@ function renderModels(dates) {
   const grand = list.reduce((t, r) => t + r.total, 0);
   const colors = new Map(seriesFor('model').map((s) => [s.key, s.color]));
 
-  $('models-range').textContent = `last ${dates.length} days`;
+  $('models-range').textContent = state.days === 'all' ? 'all time' : `last ${dates.length} days`;
   $('models').replaceChildren(
     el('thead', {}, el('tr', {}, ['Model', 'Input', 'Cache write', 'Cache read', 'Output', 'Total'].map((h) => el('th', { text: h })))),
     el(
@@ -399,10 +473,10 @@ function renderAccounts() {
       const ok = a.status === 'ok';
       const days = new Set(a.usage.map((r) => r.date)).size;
       return el('li', {}, [
-        el('span', { class: 'provider', text: a.provider === 'openai' ? 'OpenAI' : 'Anthropic' }),
+        el('span', { class: 'provider', text: PROVIDERS[a.provider] ?? a.provider }),
         el('span', { class: 'name', text: a.label }),
         el('span', { class: `status ${ok ? 'ok' : 'error'}` }, [el('span', { 'aria-hidden': 'true', text: ok ? '✓' : '⚠' }), ok ? 'OK' : 'Error']),
-        el('span', { class: 'meta', text: `Last fetched ${relativeTime(a.last_success_at)} · ${days} days of data${a.warnings?.length ? ` · ${a.warnings.join('; ')}` : ''}` }),
+        el('span', { class: 'meta', text: `${a.provider === 'claude-code' ? 'Imported from local transcripts' : 'Last fetched'} ${relativeTime(a.last_success_at)} · ${days} days of data${a.warnings?.length ? ` · ${a.warnings.join('; ')}` : ''}` }),
         ok ? null : el('span', { class: 'err', text: a.error }),
       ]);
     }),
@@ -438,7 +512,7 @@ function renderDaily(dates) {
 // ---------- shell ----------
 
 function renderControls() {
-  for (const b of $('range').querySelectorAll('button')) b.setAttribute('aria-pressed', String(Number(b.dataset.days) === state.days));
+  for (const b of $('range').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.days === String(state.days)));
   for (const b of $('breakdown').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.by === state.by));
 
   const accounts = state.data?.accounts ?? [];
@@ -464,6 +538,7 @@ function render() {
   renderUpdated();
   const accounts = state.data?.accounts ?? [];
   $('setup').hidden = accounts.length > 0;
+  $('lifetime').hidden = accounts.length === 0;
 
   const failed = accounts.filter((a) => a.status !== 'ok');
   const banner = $('banner');
@@ -471,6 +546,7 @@ function render() {
   banner.textContent = failed.length ? `${failed.length} account(s) failed on the last refresh: ${failed.map((a) => a.label).join(', ')}. Showing their last good data.` : '';
 
   const dates = rangeDates(state.days);
+  renderLifetime();
   renderStats(dates);
   renderBars(dates);
   renderHeatmap();
@@ -480,6 +556,9 @@ function render() {
 }
 
 function savePrefs() {
+  const params = new URLSearchParams({ range: String(state.days), by: state.by });
+  if (state.account !== 'all') params.set('account', state.account);
+  history.replaceState(null, '', `#${params}`);
   try {
     localStorage.setItem('prefs', JSON.stringify({ days: state.days, by: state.by, account: state.account }));
   } catch {}
@@ -507,9 +586,9 @@ async function load() {
 }
 
 $('range').addEventListener('click', (e) => {
-  const days = Number(e.target.closest('button')?.dataset.days);
-  if (!days) return;
-  state.days = days;
+  const value = e.target.closest('button')?.dataset.days;
+  if (!value) return;
+  state.days = value === 'all' ? 'all' : Number(value);
   savePrefs();
   render();
 });

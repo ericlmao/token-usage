@@ -127,7 +127,7 @@ test('collect backfills new accounts, refreshes known ones, and keeps last data 
     env: { ANTHROPIC_ADMIN_KEY_KNOWN: 'sk-known', ANTHROPIC_ADMIN_KEY_NEW: 'sk-new', ANTHROPIC_ADMIN_KEY_BROKEN: 'bad' },
     previous,
     now,
-    historyDays: 30,
+    historyStart: '2026-02-09',
     refreshDays: 3,
     fetchers,
   });

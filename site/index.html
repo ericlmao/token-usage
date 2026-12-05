@@ -24,6 +24,7 @@
           <button type="button" data-days="30">30d</button>
           <button type="button" data-days="90">90d</button>
           <button type="button" data-days="365">1y</button>
+          <button type="button" data-days="all">All</button>
         </div>
         <label class="select">
           <span class="sr-only">Account</span>
@@ -43,8 +44,14 @@
     <section class="card" id="setup" hidden>
       <h2>No accounts configured yet</h2>
       <p>Add an admin key as a repository secret named <code>ANTHROPIC_ADMIN_KEY</code> or <code>OPENAI_ADMIN_KEY</code>.
-        For more accounts, add a suffix: <code>ANTHROPIC_ADMIN_KEY_WORK</code>, <code>ANTHROPIC_ADMIN_KEY_PERSONAL</code>.
+        For more accounts, add a secret named <code>ADMIN_KEYS</code> with one <code>ANTHROPIC_ADMIN_KEY_WORK=…</code> line per account.
+        To include Claude Code subscription usage, run <code>node scripts/claude-code.js --push</code> on each machine.
         The next scheduled run (every ~5 minutes) picks them up.</p>
+    </section>
+
+    <section class="card" id="lifetime">
+      <div class="card-head"><h2>All time</h2><span class="muted" id="lifetime-since"></span></div>
+      <div class="stats" id="lifetime-stats"></div>
     </section>
 
     <section class="card overview" id="overview">
@@ -88,7 +95,7 @@
     </section>
 
     <footer class="muted footer">
-      <p>Refreshed every ~5 minutes by GitHub Actions. Anthropic usage reports lag by about 30 minutes and show each hour once it ends; cost data is daily and stops at the last UTC midnight. Dates are UTC.</p>
+      <p>Refreshed every ~5 minutes by GitHub Actions. Claude Code accounts update whenever their machine pushes a new import. Anthropic usage reports lag by about 30 minutes and show each hour once it ends; cost data is daily and stops at the last UTC midnight. Dates are UTC.</p>
       <p>JSON API: <a href="api/usage.json">api/usage.json</a></p>
     </footer>
   </main>

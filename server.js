@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { loadImports } from './src/claude-code.js';
 import { collect } from './src/collect.js';
 
 try {
@@ -35,7 +36,7 @@ let snapshot = existsSync(CACHE_FILE) ? JSON.parse(readFileSync(CACHE_FILE, 'utf
 let refreshing = null;
 
 async function refresh() {
-  refreshing ??= collect({ previous: snapshot })
+  refreshing ??= collect({ previous: snapshot, historyStart: process.env.HISTORY_START || undefined, local: loadImports(resolve('data/claude-code')) })
     .then((next) => {
       snapshot = next;
       const failed = next.accounts.filter((a) => a.status !== 'ok').map((a) => a.id);

@@ -1,7 +1,9 @@
 // Builds a usage snapshot for every configured account.
 //
 // Each run only re-fetches the last few days and keeps older days from the previous snapshot,
-// so polling every five minutes stays cheap. An account with no previous data gets a full backfill.
+// so polling every five minutes stays cheap. An account with no previous data gets a full
+// backfill from `historyStart` (lifetime by default: the Anthropic and OpenAI usage reports
+// have no date floor).
 
 import { discoverAccounts } from './config.js';
 import { fetchAnthropic } from './providers/anthropic.js';
@@ -9,6 +11,7 @@ import { fetchOpenAI } from './providers/openai.js';
 import { addDays, dayString, startOfUTCDay } from './util.js';
 
 export const SNAPSHOT_VERSION = 1;
+export const DEFAULT_HISTORY_START = '2023-01-01';
 
 const FETCHERS = {
   anthropic: fetchAnthropic,
@@ -30,23 +33,26 @@ export function mergeRows(previousRows = [], freshRows = [], fromDate, floorDate
  * @param {object} [options.env]          environment holding *_ADMIN_KEY variables
  * @param {object} [options.previous]     last published snapshot, if any
  * @param {Date}   [options.now]
- * @param {number} [options.historyDays]  how many days of history to keep
+ * @param {string} [options.historyStart] first day (YYYY-MM-DD) to backfill and keep
  * @param {number} [options.refreshDays]  how many recent days to re-fetch on each run
  * @param {boolean}[options.full]         ignore the previous snapshot and backfill everything
+ * @param {object[]}[options.local]       pre-built accounts from local imports (Claude Code transcripts)
  */
 export async function collect({
   env = process.env,
   previous = null,
   now = new Date(),
-  historyDays = 365,
+  historyStart = DEFAULT_HISTORY_START,
   refreshDays = 3,
   full = false,
+  local = [],
   fetchImpl = fetch,
   fetchers = FETCHERS,
 } = {}) {
   const accounts = discoverAccounts(env);
   const today = startOfUTCDay(now);
-  const floor = addDays(today, -(historyDays - 1));
+  const floor = new Date(`${historyStart}T00:00:00Z`);
+  if (Number.isNaN(floor.getTime()) || floor > today) throw new Error(`invalid history start: ${historyStart}`);
   const floorDate = dayString(floor);
   const previousById = new Map((previous?.version === SNAPSHOT_VERSION ? previous.accounts : []).map((a) => [a.id, a]));
 
@@ -87,8 +93,8 @@ export async function collect({
   return {
     version: SNAPSHOT_VERSION,
     generated_at: now.toISOString(),
-    history_days: historyDays,
+    history_start: floorDate,
     refresh_minutes: 5,
-    accounts: results,
+    accounts: [...results, ...local],
   };
 }
