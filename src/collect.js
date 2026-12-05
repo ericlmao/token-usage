@@ -36,7 +36,6 @@ export function mergeRows(previousRows = [], freshRows = [], fromDate, floorDate
  * @param {string} [options.historyStart] first day (YYYY-MM-DD) to backfill and keep
  * @param {number} [options.refreshDays]  how many recent days to re-fetch on each run
  * @param {boolean}[options.full]         ignore the previous snapshot and backfill everything
- * @param {object[]}[options.local]       pre-built accounts from local imports (Claude Code transcripts)
  */
 export async function collect({
   env = process.env,
@@ -45,7 +44,6 @@ export async function collect({
   historyStart = DEFAULT_HISTORY_START,
   refreshDays = 3,
   full = false,
-  local = [],
   fetchImpl = fetch,
   fetchers = FETCHERS,
 } = {}) {
@@ -95,6 +93,6 @@ export async function collect({
     generated_at: now.toISOString(),
     history_start: floorDate,
     refresh_minutes: 5,
-    accounts: [...results, ...local],
+    accounts: results,
   };
 }

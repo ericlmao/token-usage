@@ -12,7 +12,7 @@ const TYPES = [
   { key: 'output', label: 'Output', color: 'var(--s4)' },
 ];
 const TOKEN_KEYS = TYPES.map((t) => t.key);
-const PROVIDERS = { anthropic: 'Anthropic', openai: 'OpenAI', 'claude-code': 'Claude Code' };
+const PROVIDERS = { anthropic: 'Anthropic', openai: 'OpenAI' };
 
 const state = {
   data: null,
@@ -193,7 +193,7 @@ function renderStats(dates) {
     { label: 'Cache hit rate', value: inputSide ? pct(totals.cache_read / inputSide) : '–', sub: `${fmt(totals.cache_read)} read from cache` },
     { label: 'Cost', value: costRows.length ? usd.format(cost) : '–', sub: costRows.length ? 'through last UTC midnight' : 'no cost data' },
     requests
-      ? { label: 'Model calls', value: fmt(requests), sub: 'OpenAI and Claude Code only' }
+      ? { label: 'Model calls', value: fmt(requests), sub: 'OpenAI accounts only' }
       : { label: 'Active days', value: `${activeDays}`, sub: `of ${dates.length}` },
   ];
 
@@ -476,7 +476,7 @@ function renderAccounts() {
         el('span', { class: 'provider', text: PROVIDERS[a.provider] ?? a.provider }),
         el('span', { class: 'name', text: a.label }),
         el('span', { class: `status ${ok ? 'ok' : 'error'}` }, [el('span', { 'aria-hidden': 'true', text: ok ? '✓' : '⚠' }), ok ? 'OK' : 'Error']),
-        el('span', { class: 'meta', text: `${a.provider === 'claude-code' ? 'Imported from local transcripts' : 'Last fetched'} ${relativeTime(a.last_success_at)} · ${days} days of data${a.warnings?.length ? ` · ${a.warnings.join('; ')}` : ''}` }),
+        el('span', { class: 'meta', text: `Last fetched ${relativeTime(a.last_success_at)} · ${days} days of data${a.warnings?.length ? ` · ${a.warnings.join('; ')}` : ''}` }),
         ok ? null : el('span', { class: 'err', text: a.error }),
       ]);
     }),

@@ -43,10 +43,10 @@
 
     <section class="card" id="setup" hidden>
       <h2>No accounts configured yet</h2>
-      <p>Add an admin key as a repository secret named <code>ANTHROPIC_ADMIN_KEY</code> or <code>OPENAI_ADMIN_KEY</code>.
-        For more accounts, add a secret named <code>ADMIN_KEYS</code> with one <code>ANTHROPIC_ADMIN_KEY_WORK=…</code> line per account.
-        To include Claude Code subscription usage, run <code>node scripts/claude-code.js --push</code> on each machine.
-        The next scheduled run (every ~5 minutes) picks them up.</p>
+      <p>In the repository's <strong>Settings → Secrets and variables → Actions</strong>, add an admin key as
+        <code>ANTHROPIC_ADMIN_KEY</code> (from <a href="https://platform.claude.com/keys/admin-keys">platform.claude.com/keys/admin-keys</a>)
+        or <code>OPENAI_ADMIN_KEY</code>. For more accounts, add a secret named <code>ADMIN_KEYS</code> with one
+        <code>ANTHROPIC_ADMIN_KEY_WORK=…</code> line per account. The next run (every ~5 minutes) picks them up.</p>
     </section>
 
     <section class="card" id="lifetime">
@@ -95,7 +95,7 @@
     </section>
 
     <footer class="muted footer">
-      <p>Refreshed every ~5 minutes by GitHub Actions. Claude Code accounts update whenever their machine pushes a new import. Anthropic usage reports lag by about 30 minutes and show each hour once it ends; cost data is daily and stops at the last UTC midnight. Dates are UTC.</p>
+      <p>Refreshed every ~5 minutes by GitHub Actions. Anthropic usage reports lag by about 30 minutes and show each hour once it ends; cost data is daily and stops at the last UTC midnight. Dates are UTC.</p>
       <p>JSON API: <a href="api/usage.json">api/usage.json</a></p>
     </footer>
   </main>

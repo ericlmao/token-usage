@@ -2,7 +2,7 @@
   "name": "token-usage",
   "version": "1.0.0",
   "private": true,
-  "description": "Dashboard + JSON API for AI token usage across Anthropic, OpenAI and Claude Code accounts, published to GitHub Pages.",
+  "description": "Dashboard + JSON API for AI token usage across Anthropic and OpenAI accounts, run entirely on GitHub Actions and Pages.",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -11,8 +11,6 @@
     "fetch": "node scripts/fetch.js",
     "fetch:full": "node scripts/fetch.js --full",
     "demo": "node scripts/demo-data.js",
-    "claude-code": "node scripts/claude-code.js",
-    "serve": "node server.js",
     "test": "node --test"
   },
   "license": "MIT"
