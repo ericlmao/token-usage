@@ -41,9 +41,14 @@ jobs:
 
       - name: Fetch usage
         env:
+          # Each account secret has to be listed here by name (GitHub holds runs for approval if a
+          # workflow reads all secrets at once). An empty or missing secret is simply skipped.
           ANTHROPIC_ADMIN_KEY: ${{ secrets.ANTHROPIC_ADMIN_KEY }}
+          ANTHROPIC_ADMIN_KEY_PRIMARY: ${{ secrets.ANTHROPIC_ADMIN_KEY_PRIMARY }}
+          ANTHROPIC_ADMIN_KEY_SECOND: ${{ secrets.ANTHROPIC_ADMIN_KEY_SECOND }}
           OPENAI_ADMIN_KEY: ${{ secrets.OPENAI_ADMIN_KEY }}
-          # Extra accounts: one NAME=key per line, e.g. ANTHROPIC_ADMIN_KEY_WORK=sk-ant-admin01-...
+          # Or skip editing this file: put extra accounts in one ADMIN_KEYS secret, one NAME=key per
+          # line, e.g. ANTHROPIC_ADMIN_KEY_WORK=sk-ant-admin01-...
           ADMIN_KEYS: ${{ secrets.ADMIN_KEYS }}
           ACCOUNT_LABELS: ${{ vars.ACCOUNT_LABELS }}
           HISTORY_START: ${{ vars.HISTORY_START }}

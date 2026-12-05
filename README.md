@@ -57,8 +57,10 @@ no date floor, so the backfill starts at `HISTORY_START` (default `2023-01-01`) 
    ```
 
    With the CLI: `gh secret set ANTHROPIC_ADMIN_KEY`, or `gh secret set ADMIN_KEYS < keys.txt`.
-   (The workflow names its secrets explicitly: GitHub holds runs for approval when a workflow
-   reads every secret at once with `toJSON(secrets)`.)
+
+   You can also give each account its own secret (e.g. `ANTHROPIC_ADMIN_KEY_PRIMARY`), but then add a
+   matching line to the `env:` block of `.github/workflows/update.yml`. The workflow has to name each
+   secret: GitHub holds runs for approval when a workflow reads every secret at once with `toJSON(secrets)`.
 3. **Optional repository variables:** `ACCOUNT_LABELS` (e.g. `anthropic-default=Personal,anthropic-work=Acme`)
    and `HISTORY_START` (default `2023-01-01`).
 4. **Enable Pages:** Settings → Pages → Source: **GitHub Actions**.
